@@ -188,7 +188,7 @@ export default function App() {
           <div key={t} style={{background:'white', padding:12, borderRadius:12, color:'black'}}>
             <b>Table {t}</b>
             <div style={{margin:'8px 0'}}>
-              <QRCodeSVG value={`http://10.167.98.174:3000/?table=${t}`} size={130} />
+              <QRCodeSVG value={`https://cafe-delta-tan.vercel.app/?table=${t}`} size={130} />
             </div>
             <p style={{fontSize:11, margin:0}}>Scan to Order</p>
           </div>
