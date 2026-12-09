@@ -1,202 +1,122 @@
-import { useState, useEffect } from 'react';
-import './App.css';
-import { supabase } from './supabaseClient';
+import React, { useState, useEffect } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 
 const MENU = [
-  { id: 1, name: "Cold Coffee", price: 120, desc: "Chilled, creamy", emoji: "🧋" },
-  { id: 2, name: "Cappuccino", price: 99, desc: "Hot, frothy", emoji: "☕" },
-  { id: 3, name: "Veg Burger", price: 110, desc: "Crispy patty", emoji: "🍔" },
-  { id: 4, name: "Veg Pizza", price: 199, desc: "Cheese burst", emoji: "🍕" },
-  { id: 5, name: "Fries", price: 99, desc: "Spicy crispy", emoji: "🍟" },
-  { id: 6, name: "Oreo Shake", price: 149, desc: "Thick shake", emoji: "🥤" },
+  { id: 1, name: "Paneer Butter Masala", price: 220, cat: "Veg" },
+  { id: 2, name: "Dal Fry", price: 160, cat: "Veg" },
+  { id: 3, name: "Veg Kolhapuri", price: 200, cat: "Veg" },
+  { id: 4, name: "Veg Biryani", price: 180, cat: "Veg" },
+  { id: 5, name: "Masala Papad", price: 60, cat: "Veg" },
+  { id: 6, name: "Chicken Butter Masala", price: 280, cat: "Non-Veg" },
+  { id: 7, name: "Chicken Biryani", price: 240, cat: "Non-Veg" },
+  { id: 8, name: "Mutton Rogan Josh", price: 380, cat: "Non-Veg" },
+  { id: 9, name: "Egg Curry", price: 180, cat: "Non-Veg" },
+  { id: 10, name: "Chicken Tandoori (Half)", price: 260, cat: "Non-Veg" },
+  { id: 11, name: "Butter Roti (2)", price: 40, cat: "Roti" },
+  { id: 12, name: "Jeera Rice", price: 140, cat: "Roti" },
+  { id: 13, name: "Solkadhi", price: 50, cat: "Drinks" },
+  { id: 14, name: "Cold Drink", price: 40, cat: "Drinks" },
 ];
 
-export default function App() {
-  const [view, setView] = useState("menu");
-  const [cart, setCart] = useState([]);
-  const [order, setOrder] = useState(null);
-  const [fly, setFly] = useState(null);
-  const [waiterSent, setWaiterSent] = useState(false);
-  const [rating, setRating] = useState(0);
-  const [kitchenOrders, setKitchenOrders] = useState([]);
+const getTablePin = (table) => {
+  if (!table) return "0000";
+  const num = parseInt(table.replace('T', ''));
+  return String((num * 4829) % 10000).padStart(4, '0');
+};
 
-  // URL madhun Table ghe - QR sathi
+function App() {
   const params = new URLSearchParams(window.location.search);
-  const table = params.get("table") || "T05";
+  const table = params.get('table');
+  const isOwner = window.location.pathname.includes('owner') || !table;
 
-  const total = cart.reduce((s, i) => s + i.price, 0);
-  const tax = Math.round(total * 0.05);
-  const grand = total + tax;
+  const [cart, setCart] = useState([]);
+  const [orders, setOrders] = useState(() => JSON.parse(localStorage.getItem('restaurant_orders') || '[]'));
+  const [pinInput, setPinInput] = useState("");
+  const [pinVerified, setPinVerified] = useState(false);
+  const [name, setName] = useState("");
+  const [filter, setFilter] = useState("All");
 
-  // KITCHEN - AUTOMATIC AIKNAR - REALTIME
-  useEffect(() => {
-    const fetchOrders = async () => {
-      const { data } = await supabase.from('orders').select('*').order('created_at', { ascending: false });
-      if (data) setKitchenOrders(data);
-    };
-    fetchOrders();
+  useEffect(() => { localStorage.setItem('restaurant_orders', JSON.stringify(orders)); }, [orders]);
 
-    const channel = supabase.channel('orders-realtime')
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'orders' }, (payload) => {
-        setKitchenOrders(prev => [payload.new, ...prev]);
-      })
-      .subscribe();
-
-    return () => supabase.removeChannel(channel);
-  }, []);
-
-  const createRipple = (e) => {
-    const button = e.currentTarget;
-    const circle = document.createElement("span");
-    const diameter = Math.max(button.clientWidth, button.clientHeight);
-    const radius = diameter / 2;
-    circle.style.width = circle.style.height = `${diameter}px`;
-    circle.style.left = `${e.clientX - button.getBoundingClientRect().left - radius}px`;
-    circle.style.top = `${e.clientY - button.getBoundingClientRect().top - radius}px`;
-    circle.classList.add("ripple");
-    button.appendChild(circle);
-    setTimeout(() => circle.remove(), 600);
-  };
-
-  // ORDER - SUPABASE MADHE SAVE
-  const sendOrder = async (e) => {
-    createRipple(e);
-    const { error } = await supabase.from('orders').insert([
-      { table_no: table, items: cart, total: grand, status: 'NEW' }
-    ]);
-    if (error) {
-      alert("Error: " + error.message);
-      return;
-    }
-    setOrder({ id: 128, items: cart, total: grand });
-    setView("track");
-    // WhatsApp pan jaude - Tuzya number var
-    const msg = cart.map(i => `• ${i.name} - ₹${i.price}`).join("\n");
-    window.open(`https://wa.me/918010388235?text=${encodeURIComponent(`CAFE - Table ${table}\nOrder\n${msg}\nTotal: ₹${grand}`)}`, "_blank");
-  };
-
-  // KITCHEN - ORDER DONE KARAYCHA
-  const markDone = async (id) => {
-    await supabase.from('orders').update({ status: 'DONE' }).eq('id', id);
-    setKitchenOrders(prev => prev.map(o => o.id === id ? { ...o, status: 'DONE' } : o));
-  };
-
-  return (
-    <div className="smart">
-      <div className="topbar"><span>☕ CAFE</span><span className="table-badge">Table {table}</span></div>
-
-      <div className="nav">
-        {["menu","track","bill","kitchen","owner"].map(v => (
-          <button key={v} className={`${view===v?"active":""} ripple-btn`} onClick={(e)=>{createRipple(e); setView(v);}}>{v.toUpperCase()}</button>
+  if (isOwner) {
+    const tables = Array.from({ length: 10 }, (_, i) => `T${String(i + 1).padStart(2, '0')}`);
+    return (
+      <div style={{ padding: 20, fontFamily: 'sans-serif' }}>
+        <h1>🍽️ Shree Restaurant - Owner Panel</h1>
+        <h3>📦 Live Orders: {orders.length}</h3>
+        {orders.map((o, i) => (
+          <div key={i} style={{ border: '1px solid #ddd', padding: 10, margin: 10, borderRadius: 10 }}>
+            <b>Table {o.table} - {o.customer}</b> - ₹{o.total}
+            <div>{o.items.map(it => `${it.name} x${it.qty}`).join(', ')}</div>
+            <button onClick={() => setOrders(orders.filter((_, idx) => idx !== i))} style={{ marginTop: 5, background: 'green', color: 'white', border: 'none', padding: '5px 10px', borderRadius: 5 }}>Done ✅</button>
+          </div>
         ))}
-      </div>
-
-      {view==="menu" && (
-        <>
-          <h2 className="title">Scan. Menu opens.<br/><span>No waiting.</span></h2>
-          <div className="list">
-            {MENU.map(item => (
-              <div className="item" key={item.id}>
-                <div className="emoji">{item.emoji}</div>
-                <div className="info"><b>{item.name}</b><p>{item.desc}</p></div>
-                <b>₹{item.price}</b>
-                <button className="ripple-btn" onClick={(e)=>{
-                  createRipple(e);
-                  setCart([...cart, item]);
-                  setFly(item.id);
-                  setTimeout(()=>setFly(null), 600);
-                }}>{fly===item.id ? "✓" : "+"}</button>
-              </div>
-            ))}
-          </div>
-
-          <div className="service">
-            <h3>One tap for anything.</h3>
-            <div className="item"><span>🔔 Call a Waiter</span><button className="ripple-btn" onClick={(e)=>{createRipple(e); setWaiterSent(true);}}>{waiterSent?"Sent ✓":"Tap"}</button></div>
-            {waiterSent && <p className="green">Waiter notified - Table {table}</p>}
-            <div className="item"><span>📶 WiFi: cafe123</span><button className="ripple-btn" onClick={(e)=>{createRipple(e); navigator.clipboard.writeText("cafe123");}}>Copy</button></div>
-          </div>
-
-          {cart.length>0 && (
-            <div className="cartbar">
-              <span>{cart.length} items - ₹{total}</span>
-              <button onClick={sendOrder}>Send Order →</button>
-            </div>
-          )}
-        </>
-      )}
-
-      {view==="track" && (
-        <div className="card-center">
-          {!order ? <p>Aadhi Order kara!</p> : <>
-            <div className="tick">✓</div>
-            <h3>Order Confirmed</h3><p>Table {table}</p><p>Estimated: <b style={{color:"#FFB800"}}>15-20 min</b></p>
-            <div className="steps"><span className="done">● Received</span><span>● Preparing</span><span>● Ready</span><span>● Served</span></div>
-            <button className="gold-btn ripple-btn" onClick={(e)=>{createRipple(e); setView("bill");}}>View Bill</button>
-          </>}
-        </div>
-      )}
-
-      {view==="bill" && (
-        <div className="bill">
-          <h3>YOUR BILL</h3><p>Table {table}</p><hr/>
-          {cart.map((i,idx)=>(<div className="bill-row" key={idx}><span>{i.name}</span><span>₹{i.price}</span></div>))}
-          <div className="bill-row"><span>Subtotal</span><span>₹{total}</span></div>
-          <div className="bill-row"><span>Tax (5%)</span><span>₹{tax}</span></div>
-          <div className="bill-row total"><b>TOTAL</b><b>₹{grand}</b></div>
-          <div className="pay-row"><button className="gold-btn ripple-btn" onClick={createRipple}>Online</button><button className="ripple-btn" onClick={createRipple}>Cash</button><button className="ripple-btn" onClick={createRipple}>Counter</button></div>
-          <h3 style={{marginTop:20}}>How was your meal?</h3>
-          <div className="stars">{[1,2,3,4,5].map(s=>(<span key={s} onClick={()=>setRating(s)} style={{fontSize:30, cursor:'pointer', color: s<=rating?"#FFB800":"#ccc"}}>★</span>))}</div>
-          {rating===5 && <button className="gold-btn" style={{marginTop:10}}>Review us on Google →</button>}
-        </div>
-      )}
-
-      {view==="kitchen" && (
-        <div>
-          <h2 className="title">Straight to <span>the kitchen.</span></h2>
-          <p style={{color:"#aaa", fontSize:13}}>Live - Navin order aala ki ithech dishel - Refresh nako!</p>
-          {kitchenOrders.length===0 ? <p style={{marginTop:20}}>Aajun Order nahi!</p> : kitchenOrders.map(o => (
-            <div className="ticket" key={o.id} style={{marginBottom:10}}>
-              <b>Order #{o.id} - Table {o.table_no} - {o.status}</b><br/>
-              {o.items && o.items.map((it,i)=>(<div key={i}>• {it.name} - ₹{it.price}</div>))}
-              <b>Total: ₹{o.total}</b><br/>
-              {o.status !== 'DONE' && <button className="gold-btn" style={{marginTop:8}} onClick={()=>markDone(o.id)}>Mark Done ✓</button>}
+        <h2>📱 Table QR + PIN</h2>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 20 }}>
+          {tables.map(t => (
+            <div key={t} style={{ border: '1px solid #ddd', padding: 15, borderRadius: 12, textAlign: 'center' }}>
+              <h3>{t}</h3>
+              <QRCodeSVG value={`https://cafe-delta-tan.vercel.app/?table=${t}`} size={130} />
+              <p style={{ fontWeight: 'bold', fontSize: 18, color: '#d35400' }}>PIN: {getTablePin(t)}</p>
             </div>
           ))}
         </div>
-      )}
+      </div>
+    );
+  }
 
-     {view==="owner" && (
-  <div>
-    <h2 className="title">You run it from <span>one screen.</span></h2>
-    <div className="owner-grid">
-      <div><b>{kitchenOrders.length}</b><p>Orders today</p></div>
-      <div><b>{kitchenOrders.filter(o=>o.status==='NEW').length}</b><p>New Orders</p></div>
-      <div><b>₹{kitchenOrders.reduce((s,o)=>s+o.total,0)}</b><p>Total Sales</p></div>
-      <div><b>64</b><p>Menu items</p></div>
-    </div>
-    <div className="service">
-      <h3>Live Orders</h3>
-      {kitchenOrders.slice(0,5).map(o=>(<p key={o.id}>🟢 Order #{o.id} - Table {o.table_no} - ₹{o.total} - {o.status}</p>))}
-    </div>
+  if (table && !pinVerified) {
+    return (
+      <div style={{ padding: 30, textAlign: 'center', fontFamily: 'sans-serif', marginTop: 60 }}>
+        <h1>🔒 Table {table} Locked</h1>
+        <p>Order karnyasathi Table varcha <b>4-digit PIN</b> taka</p>
+        <input value={pinInput} onChange={e => setPinInput(e.target.value)} placeholder="Ex: 4829" maxLength={4} style={{ padding: 12, fontSize: 20, textAlign: 'center', borderRadius: 8, border: '1px solid #ccc', width: 160 }} />
+        <br /><br />
+        <button onClick={() => {
+          if (pinInput === getTablePin(table)) setPinVerified(true);
+          else alert("Wrong PIN! Waiter la vichara");
+        }} style={{ padding: '12px 30px', background: '#27ae60', color: 'white', border: 'none', borderRadius: 8, fontSize: 16 }}>Verify PIN ✅</button>
+      </div>
+    );
+  }
 
-    <div className="service" style={{textAlign:'center'}}>
-      <h3>🖨️ Saglya Table sathi QR - Print Kar!</h3>
-      <div style={{display:'grid', gridTemplateColumns:'1fr 1fr', gap:15, marginTop:15}}>
-        {["T01","T02","T03","T04","T05","T06","T07","T08","T09","T10"].map(t => (
-          <div key={t} style={{background:'white', padding:12, borderRadius:12, color:'black'}}>
-            <b>Table {t}</b>
-            <div style={{margin:'8px 0'}}>
-              <QRCodeSVG value={`https://cafe-delta-tan.vercel.app/?table=${t}`} size={130} />
-            </div>
-            <p style={{fontSize:11, margin:0}}>Scan to Order</p>
-          </div>
+  const addToCart = (item) => {
+    const ex = cart.find(c => c.id === item.id);
+    if (ex) setCart(cart.map(c => c.id === item.id ? { ...c, qty: c.qty + 1 } : c));
+    else setCart([...cart, { ...item, qty: 1 }]);
+  };
+  const total = cart.reduce((s, c) => s + c.price * c.qty, 0);
+  const filtered = filter === "All" ? MENU : MENU.filter(m => m.cat === filter);
+
+  const placeOrder = () => {
+    if (!name) return alert("Nav taka");
+    if (cart.length === 0) return alert("Cart empty ahe");
+    setOrders([...orders, { table, customer: name, items: cart, total, time: new Date().toLocaleTimeString() }]);
+    setCart([]); setName("");
+    alert("Order Kitchen la gela! ✅");
+  };
+
+  return (
+    <div style={{ padding: 20, fontFamily: 'sans-serif', maxWidth: 500, margin: 'auto' }}>
+      <h1>🍽️ Shree Restaurant</h1>
+      <p>Table {table} | ✅ PIN Verified</p>
+      <input value={name} onChange={e => setName(e.target.value)} placeholder="Tumcha Nav" style={{ padding: 10, width: '100%', borderRadius: 8, border: '1px solid #ccc' }} />
+      <div style={{ display: 'flex', gap: 8, margin: '15px 0', flexWrap: 'wrap' }}>
+        {["All", "Veg", "Non-Veg", "Roti", "Drinks"].map(f => (
+          <button key={f} onClick={() => setFilter(f)} style={{ padding: '8px 14px', borderRadius: 20, border: 'none', background: filter === f ? '#e67e22' : '#eee', color: filter === f ? 'white' : 'black' }}>{f === "Veg" ? "🟢 Veg" : f === "Non-Veg" ? "🔴 Non-Veg" : f}</button>
         ))}
       </div>
+      {filtered.map(m => (
+        <div key={m.id} style={{ display: 'flex', justifyContent: 'space-between', padding: 12, borderBottom: '1px solid #eee' }}>
+          <div><b>{m.name}</b> <span>{m.cat === "Veg" ? "🟢" : m.cat === "Non-Veg" ? "🔴" : ""}</span><br /><span>₹{m.price}</span></div>
+          <button onClick={() => addToCart(m)} style={{ background: '#e67e22', color: 'white', border: 'none', padding: '8px 15px', borderRadius: 8 }}>Add +</button>
+        </div>
+      ))}
+      <h3>Cart: ₹{total}</h3>
+      {cart.map(c => <div key={c.id}>{c.name} x{c.qty} = ₹{c.price * c.qty}</div>)}
+      <button onClick={placeOrder} style={{ width: '100%', padding: 14, background: 'green', color: 'white', border: 'none', borderRadius: 10, fontSize: 16, marginTop: 15 }}>Place Order 🚀</button>
     </div>
-  </div>
-)}
-</div>
   );
 }
+
+export default App;
