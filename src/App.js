@@ -1,111 +1,159 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
+import { supabase } from './supabaseClient';
 import { QRCodeSVG } from 'qrcode.react';
+import './App.css';
+
+const SITE = "https://cafe-delta-tan.vercel.app";
 
 const MENU = [
-  { id: 1, name: "Veg Burger", price: 99, cat: "Burger" },
-  { id: 2, name: "Cheese Burger", price: 129, cat: "Burger" },
-  { id: 3, name: "Cold Coffee", price: 89, cat: "Drinks" },
-  { id: 4, name: "French Fries", price: 79, cat: "Snacks" },
-  { id: 5, name: "Paneer Pizza", price: 199, cat: "Pizza" },
-  { id: 6, name: "Veg Sandwich", price: 69, cat: "Snacks" },
+  { id: 1, name: "Cold Coffee", price: 120, desc: "Chilled, creamy", emoji: "🧋" },
+  { id: 2, name: "Cappuccino", price: 99, desc: "Hot, frothy", emoji: "☕" },
+  { id: 3, name: "Veg Burger", price: 110, desc: "Crispy patty", emoji: "🍔" },
+  { id: 4, name: "Veg Pizza", price: 199, desc: "Cheese burst", emoji: "🍕" },
+  { id: 5, name: "Fries", price: 99, desc: "Spicy crispy", emoji: "🍟" },
+  { id: 6, name: "Oreo Shake", price: 149, desc: "Thick shake", emoji: "🥤" },
 ];
 
-const getTablePin = (table) => {
-  if (!table) return "0000";
-  const num = parseInt(table.replace('T', ''));
-  return String((num * 4829) % 10000).padStart(4, '0');
-};
-
-function App() {
+export default function App() {
   const params = new URLSearchParams(window.location.search);
-  const table = params.get('table');
-  const isOwner = window.location.pathname.includes('owner') || !table;
-
+  const table = params.get('table') || "T05";
+  const [view, setView] = useState("menu");
   const [cart, setCart] = useState([]);
-  const [orders, setOrders] = useState(() => JSON.parse(localStorage.getItem('cafe_orders') || '[]'));
-  const [pinInput, setPinInput] = useState("");
-  const [pinVerified, setPinVerified] = useState(false);
-  const [name, setName] = useState("");
+  const [order, setOrder] = useState(null);
+  const [fly, setFly] = useState(null);
+  const [waiterSent, setWaiterSent] = useState(false);
+  const [rating, setRating] = useState(0);
+  const [tables, setTables] = useState([]);
+  const [liveOrders, setLiveOrders] = useState([]);
+
+  const total = cart.reduce((s, i) => s + i.price, 0);
+  const tax = Math.round(total * 0.05);
+  const grand = total + tax;
 
   useEffect(() => {
-    localStorage.setItem('cafe_orders', JSON.stringify(orders));
-  }, [orders]);
+    const load = async () => {
+      const { data: tData } = await supabase.from('tables').select('*');
+      if (tData && tData.length > 0) setTables(tData);
+      else setTables(Array.from({length:10}, (_,i)=>({id:i+1, name:`T${String(i+1).padStart(2,'0')}`})));
+      const { data: oData } = await supabase.from('orders').select('*').order('created_at', {ascending:false});
+      if (oData) setLiveOrders(oData);
+    };
+    load();
+    const iv = setInterval(load, 3000);
+    return () => clearInterval(iv);
+  }, []);
 
-  if (isOwner) {
-    const tables = Array.from({ length: 10 }, (_, i) => `T${String(i + 1).padStart(2, '0')}`);
-    return (
-      <div style={{ padding: 20, fontFamily: 'sans-serif' }}>
-        <h1>☕ Cafe Owner Panel</h1>
-        <h3>📦 Live Orders: {orders.length}</h3>
-        {orders.map((o, i) => (
-          <div key={i} style={{ border: '1px solid #ddd', padding: 10, margin: 10, borderRadius: 10 }}>
-            <b>Table {o.table} - {o.customer}</b> - ₹{o.total}
-            <div>{o.items.map(it => `${it.name} x${it.qty}`).join(', ')}</div>
-            <button onClick={() => setOrders(orders.filter((_, idx) => idx !== i))} style={{ marginTop: 5, background: 'green', color: 'white', border: 'none', padding: '5px 10px', borderRadius: 5 }}>Done ✅</button>
-          </div>
-        ))}
-        <h2>📱 Table QR + PIN</h2>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 20 }}>
-          {tables.map(t => (
-            <div key={t} style={{ border: '1px solid #ddd', padding: 15, borderRadius: 12, textAlign: 'center' }}>
-              <h3>{t}</h3>
-              <QRCodeSVG value={`https://cafe-delta-tan.vercel.app/?table=${t}`} size={130} />
-              <p style={{ fontWeight: 'bold', fontSize: 18, color: '#d35400' }}>PIN: {getTablePin(t)}</p>
-              <p style={{ fontSize: 12 }}>Print karun table var lava</p>
-            </div>
-          ))}
-        </div>
-      </div>
-    );
-  }
-
-  if (table && !pinVerified) {
-    return (
-      <div style={{ padding: 30, textAlign: 'center', fontFamily: 'sans-serif', marginTop: 60 }}>
-        <h1>🔒 Table {table} Locked</h1>
-        <p>Order karnyasathi Table varcha <b>4-digit PIN</b> taka</p>
-        <input value={pinInput} onChange={e => setPinInput(e.target.value)} placeholder="Ex: 4829" maxLength={4} style={{ padding: 12, fontSize: 20, textAlign: 'center', borderRadius: 8, border: '1px solid #ccc', width: 160 }} />
-        <br /><br />
-        <button onClick={() => {
-          if (pinInput === getTablePin(table)) setPinVerified(true);
-          else alert("Wrong PIN! Waiter la vichara");
-        }} style={{ padding: '12px 30px', background: '#27ae60', color: 'white', border: 'none', borderRadius: 8, fontSize: 16 }}>Verify PIN ✅</button>
-        <p style={{ fontSize: 13, color: '#888', marginTop: 15 }}>Fake order roknyasathi PIN compulsory ahe</p>
-      </div>
-    );
-  }
-
-  const addToCart = (item) => {
-    const ex = cart.find(c => c.id === item.id);
-    if (ex) setCart(cart.map(c => c.id === item.id ? { ...c, qty: c.qty + 1 } : c));
-    else setCart([...cart, { ...item, qty: 1 }]);
+  const createRipple = (e) => {
+    const button = e.currentTarget;
+    const circle = document.createElement("span");
+    const diameter = Math.max(button.clientWidth, button.clientHeight);
+    const radius = diameter / 2;
+    circle.style.width = circle.style.height = `${diameter}px`;
+    circle.style.left = `${e.clientX - button.getBoundingClientRect().left - radius}px`;
+    circle.style.top = `${e.clientY - button.getBoundingClientRect().top - radius}px`;
+    circle.classList.add("ripple");
+    button.appendChild(circle);
+    setTimeout(() => circle.remove(), 600);
   };
-  const total = cart.reduce((s, c) => s + c.price * c.qty, 0);
 
-  const placeOrder = () => {
-    if (!name) return alert("Nav taka");
-    if (cart.length === 0) return alert("Cart empty ahe");
-    setOrders([...orders, { table, customer: name, items: cart, total, time: new Date().toLocaleTimeString() }]);
-    setCart([]); setName("");
-    alert("Order Kitchen la gela! ✅");
+  const sendOrder = async (e) => {
+    createRipple(e);
+    const { error } = await supabase.from('orders').insert([{ table_no: table, items: cart, total: grand, status: 'new' }]);
+    if (error) alert("Supabase Error: " + error.message);
+    else { setOrder({ id: 128, items: cart, total: grand }); setView("track"); }
   };
 
   return (
-    <div style={{ padding: 20, fontFamily: 'sans-serif', maxWidth: 500, margin: 'auto' }}>
-      <h1>☕ Cafe Menu - Table {table}</h1>
-      <p style={{ color: 'green' }}>✅ PIN Verified</p>
-      <input value={name} onChange={e => setName(e.target.value)} placeholder="Tumcha Nav" style={{ padding: 10, width: '100%', borderRadius: 8, border: '1px solid #ccc' }} />
-      {MENU.map(m => (
-        <div key={m.id} style={{ display: 'flex', justifyContent: 'space-between', padding: 12, borderBottom: '1px solid #eee' }}>
-          <div><b>{m.name}</b><br /><span>₹{m.price}</span></div>
-          <button onClick={() => addToCart(m)} style={{ background: '#e67e22', color: 'white', border: 'none', padding: '8px 15px', borderRadius: 8 }}>Add +</button>
+    <div className="smart">
+      <div className="topbar"><span>☕ CAFE</span><span className="table-badge">Table {table}</span></div>
+      <div className="nav">
+        {["menu","track","bill","kitchen","owner"].map(v => (
+          <button key={v} className={`${view===v?"active":""} ripple-btn`} onClick={(e)=>{createRipple(e); setView(v);}}>{v.toUpperCase()}</button>
+        ))}
+      </div>
+
+      {view==="menu" && (
+        <>
+          <h2 className="title">Scan. Menu opens.<br/><span>No waiting.</span></h2>
+          <div className="list">
+            {MENU.map(item => (
+              <div className="item" key={item.id}>
+                <div className="emoji">{item.emoji}</div>
+                <div className="info"><b>{item.name}</b><p>{item.desc}</p></div>
+                <b>₹{item.price}</b>
+                <button className="ripple-btn" onClick={(e)=>{createRipple(e); setCart([...cart, item]); setFly(item.id); setTimeout(()=>setFly(null), 600);}}>{fly===item.id ? "✓" : "+"}</button>
+              </div>
+            ))}
+          </div>
+          <div className="service">
+            <h3>One tap for anything.</h3>
+            <div className="item"><span>🔔 Call a Waiter</span><button className="ripple-btn" onClick={(e)=>{createRipple(e); setWaiterSent(true);}}>{waiterSent?"Sent ✓":"Tap"}</button></div>
+            {waiterSent && <p className="green">Waiter notified - Table {table}</p>}
+            <div className="item"><span>📶 WiFi: cafe123</span><button className="ripple-btn" onClick={(e)=>{createRipple(e); navigator.clipboard.writeText("cafe123");}}>Copy</button></div>
+          </div>
+          {cart.length>0 && (
+            <div className="cartbar"><span>{cart.length} items - ₹{total}</span><button onClick={sendOrder}>Send Order →</button></div>
+          )}
+        </>
+      )}
+
+      {view==="track" && (
+        <div className="card-center">
+          {!order ? <p>Aadhi Order kara!</p> : <>
+            <div className="tick">✓</div><h3>Order Confirmed</h3><p>#128 • Table {table}</p><p>Estimated: <b style={{color:"#FFB800"}}>15-20 min</b></p>
+            <div className="steps"><span className="done">● Received</span><span>● Preparing</span><span>● Ready</span><span>● Served</span></div>
+            <button className="gold-btn ripple-btn" onClick={(e)=>{createRipple(e); setView("bill");}}>View Bill</button>
+          </>}
         </div>
-      ))}
-      <h3>Cart: ₹{total}</h3>
-      {cart.map(c => <div key={c.id}>{c.name} x{c.qty} = ₹{c.price * c.qty}</div>)}
-      <button onClick={placeOrder} style={{ width: '100%', padding: 14, background: 'green', color: 'white', border: 'none', borderRadius: 10, fontSize: 16, marginTop: 15 }}>Place Order 🚀</button>
+      )}
+
+      {view==="bill" && (
+        <div className="bill">
+          <h3>YOUR BILL</h3><p>Table {table} - Order #128</p><hr/>
+          {cart.map((i,idx)=>(<div className="bill-row" key={idx}><span>{i.name}</span><span>₹{i.price}</span></div>))}
+          <div className="bill-row"><span>Subtotal</span><span>₹{total}</span></div>
+          <div className="bill-row"><span>Tax (5%)</span><span>₹{tax}</span></div>
+          <div className="bill-row total"><b>TOTAL</b><b>₹{grand}</b></div>
+          <div className="pay-row"><button className="gold-btn ripple-btn" onClick={createRipple}>Online</button><button className="ripple-btn" onClick={createRipple}>Cash</button><button className="ripple-btn" onClick={createRipple}>Counter</button></div>
+          <h3 style={{marginTop:20}}>How was your meal?</h3>
+          <div className="stars">{[1,2,3,4,5].map(s=>(<span key={s} onClick={()=>setRating(s)} style={{fontSize:30, cursor:'pointer', color: s<=rating?"#FFB800":"#ccc"}}>★</span>))}</div>
+          {rating===5 && <button className="gold-btn" style={{marginTop:10}}>Review us on Google →</button>}
+        </div>
+      )}
+
+      {view==="kitchen" && (
+        <div>
+          <h2 className="title">Straight to <span>the kitchen.</span></h2>
+          <div className="kitchen">
+            {liveOrders.length===0 ? <div className="k-col"><b>NEW</b><div className="ticket">#128 T05<br/>2x Burger<br/>1x Shake</div></div> : liveOrders.slice(0,3).map((o,i)=>(
+              <div className="k-col" key={o.id||i}><b>{o.status?.toUpperCase()}</b><div className="ticket">#{o.id} {o.table_no}<br/>₹{o.total}</div></div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {view==="owner" && (
+        <div>
+          <h2 className="title">You run it from <span>one screen.</span></h2>
+          <div className="owner-grid"><div><b>{liveOrders.length}</b><p>Orders today</p></div><div><b>{tables.length}</b><p>Tables</p></div><div><b>12</b><p>Staff</p></div><div><b>64</b><p>Menu items</p></div></div>
+          <div className="service"><h3>WhatsApp Alerts - 8010388235</h3><p>🟢 Supabase Connected ✅</p><p>🟢 Vercel Live: {SITE}</p></div>
+          <h3 style={{marginTop:20}}>📱 Table QR - Print karayla</h3>
+          <div style={{display:'flex', flexWrap:'wrap', gap:12}}>
+            {tables.map(t => {
+              const tName = t.name || `T${t.id}`;
+              return (
+                <div key={t.id} style={{background:'#1c1c1c', padding:14, borderRadius:16, textAlign:'center'}}>
+                  <b>{tName}</b>
+                  <div style={{background:'white', padding:8, borderRadius:8, marginTop:8}}>
+                    <QRCodeSVG value={`${SITE}/?table=${tName}`} size={110} />
+                  </div>
+                  <p style={{fontSize:12, marginTop:6}}>{tName}</p>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
-
-export default App;
