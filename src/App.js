@@ -6,12 +6,38 @@ import './App.css';
 const SITE = "https://cafe-delta-tan.vercel.app";
 
 const MENU = [
+  // DRINKS
   { id: 1, name: "Cold Coffee", price: 120, desc: "Chilled, creamy", emoji: "🧋" },
   { id: 2, name: "Cappuccino", price: 99, desc: "Hot, frothy", emoji: "☕" },
-  { id: 3, name: "Veg Burger", price: 110, desc: "Crispy patty", emoji: "🍔" },
-  { id: 4, name: "Veg Pizza", price: 199, desc: "Cheese burst", emoji: "🍕" },
-  { id: 5, name: "Fries", price: 99, desc: "Spicy crispy", emoji: "🍟" },
-  { id: 6, name: "Oreo Shake", price: 149, desc: "Thick shake", emoji: "🥤" },
+  { id: 3, name: "Oreo Shake", price: 149, desc: "Thick shake", emoji: "🥤" },
+  { id: 4, name: "Mango Shake", price: 129, desc: "Fresh mango", emoji: "🥭" },
+  { id: 5, name: "Masala Chai", price: 30, desc: "Kulhad chai", emoji: "🍵" },
+  { id: 6, name: "Cold Drink", price: 40, desc: "Chilled", emoji: "🥤" },
+
+  // BURGER / PIZZA
+  { id: 7, name: "Veg Burger", price: 110, desc: "Crispy patty", emoji: "🍔" },
+  { id: 8, name: "Cheese Burger", price: 139, desc: "Double cheese", emoji: "🍔" },
+  { id: 9, name: "Veg Pizza", price: 199, desc: "Cheese burst", emoji: "🍕" },
+  { id: 10, name: "Paneer Pizza", price: 249, desc: "Paneer loaded", emoji: "🍕" },
+  { id: 11, name: "Corn Pizza", price: 179, desc: "Sweet corn", emoji: "🍕" },
+
+  // SNACKS
+  { id: 12, name: "Fries", price: 99, desc: "Spicy crispy", emoji: "🍟" },
+  { id: 13, name: "Peri Peri Fries", price: 129, desc: "Spicy masala", emoji: "🍟" },
+  { id: 14, name: "Veg Sandwich", price: 69, desc: "Grilled", emoji: "🥪" },
+  { id: 15, name: "Paneer Sandwich", price: 99, desc: "Grilled paneer", emoji: "🥪" },
+  { id: 16, name: "Momos (6)", price: 89, desc: "Steamed / Fried", emoji: "🥟" },
+  { id: 17, name: "Veg Nuggets", price: 119, desc: "Crispy", emoji: "🍗" },
+
+  // MAGGI / PASTA
+  { id: 18, name: "Veg Maggi", price: 79, desc: "Masala maggi", emoji: "🍜" },
+  { id: 19, name: "Cheese Maggi", price: 99, desc: "Cheesy", emoji: "🍜" },
+  { id: 20, name: "White Sauce Pasta", price: 149, desc: "Creamy", emoji: "🍝" },
+  { id: 21, name: "Red Sauce Pasta", price: 139, desc: "Tangy", emoji: "🍝" },
+
+  // SWEET
+  { id: 22, name: "Brownie", price: 89, desc: "Choco brownie", emoji: "🍫" },
+  { id: 23, name: "Ice Cream", price: 59, desc: "Vanilla / Choco", emoji: "🍦" },
 ];
 
 export default function App() {
