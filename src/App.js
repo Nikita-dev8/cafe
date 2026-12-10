@@ -5,8 +5,9 @@ import './App.css';
 
 const SITE = "https://cafe-delta-tan.vercel.app";
 const MY_UPI = "8010388235@okhdfc";
-const MY_NAME = "Shree Cafe";
+const MY_NAME = "Niksom Innovation Private Limited";
 const OWNER_PIN = "1234";
+const KITCHEN_PIN = "niksom123"; // Kitchen Password - Fakt Kitchen valyala sangaycha
 
 const MENU = [
   { id: 1, name: "Cold Coffee", price: 120, desc: "Chilled, creamy", emoji: "🧋" },
@@ -47,6 +48,9 @@ export default function App() {
   const [ownerUnlocked, setOwnerUnlocked] = useState(false);
   const [selectedDate, setSelectedDate] = useState(new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }));
   const [showHistory, setShowHistory] = useState(false);
+  // Kitchen Password sathi navin state - Juna kahi delete nahi kela
+  const [kitchenPin, setKitchenPin] = useState("");
+  const [kitchenUnlocked, setKitchenUnlocked] = useState(false);
 
   const total = cart.reduce((s, i) => s + i.price, 0);
   const tax = Math.round(total * 0.05);
@@ -97,7 +101,18 @@ export default function App() {
 
   return (
     <div className="smart">
-      <div className="topbar"><span>☕ CAFE</span><span className="table-badge">Table {table}</span></div>
+      {/* ===== TOPBAR - LOGO + NIKSOM INNOVATION PRIVATE LIMITED ===== */}
+      <div className="topbar" style={{display:'flex', alignItems:'center', justifyContent:'space-between'}}>
+        <span style={{display:'flex', alignItems:'center', gap:'8px'}}>
+          <img src="/logo.jpeg" alt="Niksom Logo" style={{width:'38px', height:'38px', borderRadius:'50%', objectFit:'cover', border:'2px solid #FFB800', background:'white'}} />
+          <span style={{display:'flex', flexDirection:'column', lineHeight:'1.1'}}>
+            <span style={{fontSize:'13px', fontWeight:'800', letterSpacing:'0.5px'}}>NIKSOM INNOVATION</span>
+            <span style={{fontSize:'9px', letterSpacing:'2px', color:'#FFB800'}}>PRIVATE LIMITED</span>
+          </span>
+        </span>
+        <span className="table-badge">Table {table}</span>
+      </div>
+
       <div className="nav">
         {["menu", "track", "bill", "kitchen", "owner"].map(v => (
           <button key={v} className={view === v ? "active" : ""} onClick={(e) => { createRipple(e); setView(v); }}>{v.toUpperCase()}</button>
@@ -124,8 +139,8 @@ export default function App() {
             <div className="item"><span>📶 WiFi: cafe123</span><button onClick={(e) => { createRipple(e); navigator.clipboard.writeText("cafe123"); }}>Copy</button></div>
           </div>
           {cart.length > 0 && (
-<div className="cartbar"><span>{cart.length} items - ₹{total}</span><button onClick={()=>setCart([])} style={{background:'white',color:'black',padding:'8px 14px',borderRadius:20,fontWeight:'bold',border:'1px solid #000'}}>Cancel </button><button onClick={sendOrder}>Send Order →</button></div>
-)}
+            <div className="cartbar"><span>{cart.length} items - ₹{total}</span><button onClick={sendOrder}>Send Order →</button></div>
+          )}
         </div>
       )}
 
@@ -170,38 +185,53 @@ export default function App() {
         </div>
       )}
 
+      {/* ===== KITCHEN - PASSWORD PROTECTED - FAKT KITCHEN VALYALA ===== */}
       {view === "kitchen" && (
         <div>
-          <h2 className="title">Straight to <span>the kitchen.</span></h2>
-          <p style={{ fontSize: 13, color: '#aaa' }}>Pending Orders - Table Nusar - Khar Data</p>
-          {liveOrders.filter(o => o.payment_status !== 'paid' && o.status !== 'done').length === 0 ? (
-            <div className="card-center"><p>✅ Saglya Orders Done / Paid ahet!</p><p style={{ fontSize: 13, color: '#aaa' }}>Navin order alyavar ithe disel</p></div>
+          {!kitchenUnlocked ? (
+            <div className="card-center">
+              <h2>🔒 Kitchen Only</h2><p>Fakt Kitchen Staff sathi!</p>
+              <input type="password" placeholder="Kitchen Password - niksom123" value={kitchenPin} onChange={(e) => setKitchenPin(e.target.value)} style={{ padding: 12, borderRadius: 12, border: 'none', textAlign: 'center', fontSize: 18, width: '80%' }} />
+              <br /><br />
+              <button className="gold-btn" onClick={() => { if (kitchenPin === KITCHEN_PIN) setKitchenUnlocked(true); else alert("Wrong Password! Fakt Kitchen Staff!"); }}>Unlock Kitchen 🔓</button>
+            </div>
           ) : (
-            liveOrders.filter(o => o.payment_status !== 'paid' && o.status !== 'done').sort((a, b) => (a.table_no || "").localeCompare(b.table_no || "")).map(o => (
-              <div key={o.id} style={{ background: '#1c1c1c', padding: 14, borderRadius: 16, marginBottom: 12, borderLeft: '4px solid #FFB800' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div>
-                    <b style={{ fontSize: 20, color: '#FFB800' }}>Table {o.table_no}</b>
-                    <p style={{ margin: 2, fontSize: 13, color: '#aaa' }}>Order #{o.id} - {o.created_at ? new Date(o.created_at).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' }) : ""}</p>
-                    <span style={{ fontSize: 12, padding: '3px 10px', borderRadius: 20, background: '#e74c3c' }}>⏳ PENDING - {o.status?.toUpperCase() || 'NEW'}</span>
-                  </div>
-                  <b style={{ fontSize: 18 }}>₹{o.total}</b>
-                </div>
-                <div style={{ background: '#FFF8E7', color: 'black', padding: 12, borderRadius: 12, marginTop: 10 }}>
-                  <b style={{ fontSize: 13 }}>🍽️ Order Items:</b>
-                  {Array.isArray(o.items) ? o.items.map((item, idx) => (
-                    <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', fontSize: 15, borderBottom: '1px dashed #ccc' }}>
-                      <span>{item.emoji || "🍽️"} <b>{item.name}</b></span><span>₹{item.price}</span>
-                    </div>
-                  )) : <p>{JSON.stringify(o.items)}</p>}
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 6, fontWeight: 'bold' }}><span>Total</span><span>₹{o.total}</span></div>
-                </div>
-                <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
-                  <button className="gold-btn" style={{ flex: 1, padding: 12 }} onClick={() => markPaid(o.id, o.table_no)}>✅ Paid + Done</button>
-                  <button style={{ flex: 1, background: '#2ecc71', color: 'white', border: 'none', padding: 12, borderRadius: 20, fontWeight: 'bold' }} onClick={async () => { await supabase.from('orders').update({ status: 'done' }).eq('id', o.id); }}>🍳 Done</button>
-                </div>
+            <div>
+              <div style={{display:'flex', justifyContent:'space-between', alignItems:'center'}}>
+                <h2 className="title" style={{margin:0}}>Straight to <span>the kitchen.</span></h2>
+                <button onClick={() => { setKitchenUnlocked(false); setKitchenPin(""); }} style={{ background: '#333', color: 'white', border: 'none', padding: '6px 12px', borderRadius: 20, fontSize: 12 }}>🔒 Lock</button>
               </div>
-            ))
+              <p style={{ fontSize: 13, color: '#aaa' }}>Pending Orders - Table Nusar - Khar Data</p>
+              {liveOrders.filter(o => o.payment_status !== 'paid' && o.status !== 'done').length === 0 ? (
+                <div className="card-center"><p>✅ Saglya Orders Done / Paid ahet!</p><p style={{ fontSize: 13, color: '#aaa' }}>Navin order alyavar ithe disel</p></div>
+              ) : (
+                liveOrders.filter(o => o.payment_status !== 'paid' && o.status !== 'done').sort((a, b) => (a.table_no || "").localeCompare(b.table_no || "")).map(o => (
+                  <div key={o.id} style={{ background: '#1c1c1c', padding: 14, borderRadius: 16, marginBottom: 12, borderLeft: '4px solid #FFB800' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <div>
+                        <b style={{ fontSize: 20, color: '#FFB800' }}>Table {o.table_no}</b>
+                        <p style={{ margin: 2, fontSize: 13, color: '#aaa' }}>Order #{o.id} - {o.created_at ? new Date(o.created_at).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' }) : ""}</p>
+                        <span style={{ fontSize: 12, padding: '3px 10px', borderRadius: 20, background: '#e74c3c' }}>⏳ PENDING - {o.status?.toUpperCase() || 'NEW'}</span>
+                      </div>
+                      <b style={{ fontSize: 18 }}>₹{o.total}</b>
+                    </div>
+                    <div style={{ background: '#FFF8E7', color: 'black', padding: 12, borderRadius: 12, marginTop: 10 }}>
+                      <b style={{ fontSize: 13 }}>🍽️ Order Items:</b>
+                      {Array.isArray(o.items) ? o.items.map((item, idx) => (
+                        <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', fontSize: 15, borderBottom: '1px dashed #ccc' }}>
+                          <span>{item.emoji || "🍽️"} <b>{item.name}</b></span><span>₹{item.price}</span>
+                        </div>
+                      )) : <p>{JSON.stringify(o.items)}</p>}
+                      <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 6, fontWeight: 'bold' }}><span>Total</span><span>₹{o.total}</span></div>
+                    </div>
+                    <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+                      <button className="gold-btn" style={{ flex: 1, padding: 12 }} onClick={() => markPaid(o.id, o.table_no)}>✅ Paid + Done</button>
+                      <button style={{ flex: 1, background: '#2ecc71', color: 'white', border: 'none', padding: 12, borderRadius: 20, fontWeight: 'bold' }} onClick={async () => { await supabase.from('orders').update({ status: 'done' }).eq('id', o.id); }}>🍳 Done</button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
           )}
         </div>
       )}
