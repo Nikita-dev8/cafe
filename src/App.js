@@ -124,8 +124,8 @@ export default function App() {
             <div className="item"><span>📶 WiFi: cafe123</span><button onClick={(e) => { createRipple(e); navigator.clipboard.writeText("cafe123"); }}>Copy</button></div>
           </div>
           {cart.length > 0 && (
-            <div className="cartbar"><span>{cart.length} items - ₹{total}</span><button onClick={sendOrder}>Send Order →</button></div>
-          )}
+<div className="cartbar"><span>{cart.length} items - ₹{total}</span><button onClick={()=>setCart([])} style={{background:'white',color:'black',padding:'8px 14px',borderRadius:20,fontWeight:'bold',border:'1px solid #000'}}>Cancel </button><button onClick={sendOrder}>Send Order →</button></div>
+)}
         </div>
       )}
 
