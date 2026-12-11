@@ -106,7 +106,7 @@ export default function App() {
         <span style={{display:'flex', alignItems:'center', gap:'8px'}}>
           <img src="/logo.jpeg" alt="Niksom Logo" style={{width:'38px', height:'38px', borderRadius:'50%', objectFit:'cover', border:'2px solid #FFB800', background:'white'}} />
           <span style={{display:'flex', flexDirection:'column', lineHeight:'1.1'}}>
-            <span style={{fontSize:'13px', fontWeight:'800', letterSpacing:'0.5px'}}>NIKSOM INNOVATION</span>
+            <span style={{fontSize:'13px', fontWeight:'800', letterSpacing:'0.5px'}}>SHREE INNOVATION</span>
             <span style={{fontSize:'9px', letterSpacing:'2px', color:'#FFB800'}}>PRIVATE LIMITED</span>
           </span>
         </span>
